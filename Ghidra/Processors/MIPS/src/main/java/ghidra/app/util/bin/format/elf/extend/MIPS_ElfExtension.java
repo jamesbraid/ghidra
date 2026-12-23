@@ -527,12 +527,14 @@ public class MIPS_ElfExtension extends ElfExtension {
 		ElfHeader elf = elfLoadHelper.getElfHeader();
 
 		Address mipsOptionsAddr = null;
+		long mipsOptionsSize = Long.MAX_VALUE;
 		Address regInfoAddr = null;
 
 		for (ElfProgramHeader programHeader : elf.getProgramHeaders()) {
 			int headertype = programHeader.getType();
 			if (headertype == PT_MIPS_OPTIONS.value) {
 				mipsOptionsAddr = elfLoadHelper.findLoadAddress(programHeader, 0);
+				mipsOptionsSize = programHeader.getFileSize();
 			}
 			else if (headertype == PT_MIPS_REGINFO.value) {
 				regInfoAddr = elfLoadHelper.findLoadAddress(programHeader, 0);
@@ -543,6 +545,7 @@ public class MIPS_ElfExtension extends ElfExtension {
 			int headertype = sectionHeader.getType();
 			if (headertype == SHT_MIPS_OPTIONS.value) {
 				mipsOptionsAddr = elfLoadHelper.findLoadAddress(sectionHeader, 0);
+				mipsOptionsSize = sectionHeader.getSize();
 			}
 			else if (headertype == SHT_MIPS_REGINFO.value) {
 				regInfoAddr = elfLoadHelper.findLoadAddress(sectionHeader, 0);
@@ -564,14 +567,15 @@ public class MIPS_ElfExtension extends ElfExtension {
 		}
 
 		if (mipsOptionsAddr != null) {
-			processMipsOptions(elfLoadHelper, mipsOptionsAddr);
+			processMipsOptions(elfLoadHelper, mipsOptionsAddr, mipsOptionsSize);
 		}
 		if (regInfoAddr != null) {
 			processMipsRegInfo(elfLoadHelper, regInfoAddr);
 		}
 	}
 
-	private void processMipsOptions(ElfLoadHelper elfLoadHelper, Address mipsOptionsAddr) {
+	private void processMipsOptions(ElfLoadHelper elfLoadHelper, Address mipsOptionsAddr,
+			long mipsOptionsSize) {
 
 		boolean elf64 = elfLoadHelper.getElfHeader().is64Bit();
 		String prefix = elf64 ? "Elf64" : "Elf32";
@@ -601,7 +605,9 @@ public class MIPS_ElfExtension extends ElfExtension {
 		long limit = 0;
 		MemoryBlock block = memory.getBlock(mipsOptionsAddr);
 		if (block != null) {
-			limit = block.getEnd().subtract(mipsOptionsAddr) + 1;
+			// Without section headers the block is the whole segment, so stop at the
+			// options' own end or the walk reads the next structure as an option.
+			limit = Math.min(block.getEnd().subtract(mipsOptionsAddr) + 1, mipsOptionsSize);
 		}
 
 		Address nextOptionAddr = mipsOptionsAddr;
