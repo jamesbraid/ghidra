@@ -823,8 +823,10 @@ public class MIPS_ElfExtension extends ElfExtension {
 			// process local symbol got entries
 			for (int i = 0; i < gotLocalEntryCount && i < gotEntryLimit; i++) {
 				monitor.checkCancelled();
+				// Other than the reserved first entry, a zero value is an address which must be
+				// adjusted (e.g., page entry for the start of a position-independent image)
 				Address gotEntryAddr =
-					adjustTableEntryIfNonZero(gotBaseAddress, i, imageShift, elfLoadHelper);
+					adjustTableEntry(gotBaseAddress, i, imageShift, i != 0, elfLoadHelper);
 				Data pointerData = elfLoadHelper.createData(gotEntryAddr, PointerDataType.dataType);
 				if (ElfDefaultGotPltMarkup.isValidPointer(pointerData)) {
 					ElfDefaultGotPltMarkup.setConstant(pointerData);
@@ -927,6 +929,11 @@ public class MIPS_ElfExtension extends ElfExtension {
 
 	private Address adjustTableEntryIfNonZero(Address tableBaseAddr, int entryIndex,
 			long adjustment, ElfLoadHelper elfLoadHelper) throws MemoryAccessException {
+		return adjustTableEntry(tableBaseAddr, entryIndex, adjustment, false, elfLoadHelper);
+	}
+
+	private Address adjustTableEntry(Address tableBaseAddr, int entryIndex, long adjustment,
+			boolean adjustZero, ElfLoadHelper elfLoadHelper) throws MemoryAccessException {
 		boolean is64Bit = elfLoadHelper.getElfHeader().is64Bit();
 		Memory memory = elfLoadHelper.getProgram().getMemory();
 		Address tableEntryAddr;
@@ -935,7 +942,7 @@ public class MIPS_ElfExtension extends ElfExtension {
 			if (adjustment != 0) {
 				long offset = memory.getLong(tableEntryAddr);
 				long newValue = offset + adjustment;
-				if (offset != 0 && offset != newValue) {
+				if ((offset != 0 || adjustZero) && offset != newValue) {
 					elfLoadHelper.addArtificialRelocTableEntry(tableEntryAddr, 8);
 					memory.setLong(tableEntryAddr, newValue);
 				}
@@ -946,7 +953,7 @@ public class MIPS_ElfExtension extends ElfExtension {
 			if (adjustment != 0) {
 				int offset = memory.getInt(tableEntryAddr);
 				int newValue = (int) (offset + adjustment);
-				if (offset != 0 && offset != newValue) {
+				if ((offset != 0 || adjustZero) && offset != newValue) {
 					elfLoadHelper.addArtificialRelocTableEntry(tableEntryAddr, 4);
 					memory.setInt(tableEntryAddr, newValue);
 				}
