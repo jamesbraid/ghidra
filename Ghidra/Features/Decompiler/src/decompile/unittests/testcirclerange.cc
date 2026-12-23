@@ -705,6 +705,37 @@ TEST(circlerange_pullbackless2) {
   ASSERT_EQUALS(range.getEnd(), 0x1234);
 }
 
+TEST(circlerange_pullbackpiece1) {
+  CircleRange range(0, 4, 8, 1);
+  bool valid = range.pullBackPiece(4);
+  ASSERT(valid);
+  ASSERT_EQUALS(range.getMin(), 0);
+  ASSERT_EQUALS(range.getEnd(), 4);
+  ASSERT_EQUALS(range.getMask(), 0xffffffff);
+}
+
+TEST(circlerange_pullbackpiece2) {
+  CircleRange range(0x100000010, 0x100000020, 8, 4);
+  bool valid = range.pullBackPiece(4);
+  ASSERT(valid);
+  ASSERT_EQUALS(range.getMin(), 0x10);
+  ASSERT_EQUALS(range.getEnd(), 0x20);
+  ASSERT_EQUALS(range.getStep(), 4);
+}
+
+TEST(circlerange_pullbackpiece3) {
+  CircleRange range(0x10, 0x100000000, 8, 1);
+  bool valid = range.pullBackPiece(4);
+  ASSERT(valid);
+  ASSERT_EQUALS(range.getMin(), 0x10);
+  ASSERT_EQUALS(range.getEnd(), 0);
+}
+
+TEST(circlerange_pullbackpiece4) {
+  CircleRange range(0xfffffff0, 0x100000010, 8, 1);	// Spans two values of the high piece
+  ASSERT(!range.pullBackPiece(4));
+}
+
 TEST(circlerange_pullbacklessequal1) {
   CircleRange range(false);
   bool valid = range.pullBackBinary(CPUI_INT_LESSEQUAL, 0x1234, 0, 4, 1);

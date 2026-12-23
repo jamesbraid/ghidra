@@ -1,0 +1,28 @@
+<decompilertest>
+<!-- MIPS n32 switch on an int parameter.  The bound check compares the whole 64-bit register,
+     which the 32-bit address model splits into a0_hi:a0_lo, while the table index uses a0_lo.
+     The guard's range has to be pulled back through the PIECE to bound the switch. -->
+<binaryimage arch="MIPS:BE:64:64-32addr">
+<bytechunk space="ram" offset="0x10000" readonly="true">
+2c8100041020000f000440803c090001
+25290050012848218d2a000001400008
+0000000003e000082402000b03e00008
+2402001603e000082402002103e00008
+2402002c03e000082402000000000000
+</bytechunk>
+<bytechunk space="ram" offset="0x10050" readonly="true">
+000100240001002c000100340001003c
+</bytechunk>
+<symbol space="ram" offset="0x10000" name="switchhighpiece"/>
+</binaryimage>
+<script>
+  <com>lo fu switchhighpiece</com>
+  <com>decompile</com>
+  <com>print C</com>
+  <com>quit</com>
+</script>
+<stringmatch name="Switch High Piece #1" min="1" max="1">switch\(param_1\)</stringmatch>
+<stringmatch name="Switch High Piece #2" min="1" max="1">case 3:</stringmatch>
+<stringmatch name="Switch High Piece #3" min="1" max="1">return 0x2c;</stringmatch>
+<stringmatch name="Switch High Piece #4" min="0" max="0">Could not recover jumptable</stringmatch>
+</decompilertest>

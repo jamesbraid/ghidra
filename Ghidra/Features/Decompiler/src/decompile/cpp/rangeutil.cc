@@ -1002,6 +1002,26 @@ bool CircleRange::pullBackBinary(OpCode opc,uintb val,int4 slot,int4 inSize,int4
   return true;
 }
 
+/// The range is pulled back to the least significant input. This only succeeds if every
+/// value in the range has the same most significant piece, so the range does not depend on it.
+/// \param loSize is the size in bytes of the least significant input
+/// \return \b true if a valid range is formed in the pull-back
+bool CircleRange::pullBackPiece(int4 loSize)
+
+{
+  if (isempty) return true;
+  if (left == right) return false;
+  uintb last = (right - step) & mask;
+  if (last < left) return false;	// Range wraps
+  int4 sa = loSize * 8;
+  if ((left >> sa) != (last >> sa)) return false;
+  uintb loMask = calc_mask(loSize);
+  left &= loMask;
+  right = (last + step) & loMask;
+  mask = loMask;
+  return true;
+}
+
 /// The pull-back is performed through a given p-code \b op and set \b this
 /// to the resulting range (if possible).
 /// If there is a single unknown input, and the set of values
@@ -1024,7 +1044,13 @@ Varnode *CircleRange::pullBack(PcodeOp *op,Varnode **constMarkup,bool usenzmask)
 {
   Varnode *res;
 
-  if (op->numInput() == 1) {
+  if (op->code() == CPUI_PIECE) {
+    res = op->getIn(1);
+    if (res->isConstant()) return (Varnode *)0;
+    if (!pullBackPiece(res->getSize()))
+      return (Varnode *)0;
+  }
+  else if (op->numInput() == 1) {
     res = op->getIn(0);
     if (res->isConstant()) return (Varnode *)0;
     if (!pullBackUnary(op->code(),res->getSize(),op->getOut()->getSize()))

@@ -1287,7 +1287,9 @@ void JumpBasic::markFoldableGuards(void)
   Varnode *baseVn = GuardRecord::quasiCopy(vn, bitsPreserved);
   for(int4 i=0;i<selectguards.size();++i) {
     GuardRecord &guardRecord(selectguards[i]);
-    if (guardRecord.valueMatch(vn,baseVn,bitsPreserved)==0 || guardRecord.isUnrolled()) {
+    // A guard pulled back through PIECE also constrains the high piece, which the switch drops
+    if (guardRecord.valueMatch(vn,baseVn,bitsPreserved)==0 || guardRecord.isUnrolled() ||
+	guardRecord.getReadOp()->code() == CPUI_PIECE) {
       guardRecord.clear();		// Indicate this guard was not used or should not be folded
     }
   }
