@@ -352,10 +352,6 @@ public class MIPS_ElfRelocationHandler
 				break;
 
 			case R_MIPS_REL32:
-				if (symbolIndex == 0) {
-					symbolValue = elfRelocationContext.getImageBaseWordAdjustmentOffset();
-				}
-				value = symbolValue;
 				if (elfRelocationContext.extractAddend()) {
 					// Extract addend based upon pointer size when saving 64-bit addend
 					// for packed relocation type
@@ -367,6 +363,12 @@ public class MIPS_ElfRelocationHandler
 					}
 				}
 
+				// If the word already holds the symbol's address only add the load displacement
+				boolean holdsAddress = symbolIndex == 0 ||
+					(!elf.isRelocatable() && holdsLinkTimeAddress(program, elfSymbol, addend));
+				value = holdsAddress ? elfRelocationContext.getImageBaseWordAdjustmentOffset()
+						: symbolValue;
+
 				newValue = value + addend;
 
 				if (saveValue) {
@@ -377,7 +379,7 @@ public class MIPS_ElfRelocationHandler
 					status = Status.APPLIED;
 
 					// Handle possible offset-pointer use
-					if (symbolIndex != 0 && addend != 0 && !elfSymbol.isSection()) {
+					if (!holdsAddress && addend != 0 && !elfSymbol.isSection()) {
 						// create offset-pointer and resulting offset-reference
 						warnExternalOffsetRelocation(program, relocationAddress, symbolAddr,
 							symbolName, addend, log);
@@ -1011,5 +1013,26 @@ public class MIPS_ElfRelocationHandler
 				"Relocation missing required " + missingDependencyName,
 				elfRelocationContext.getLog());
 		}
+	}
+
+	/**
+	 * SGI link editors store the symbol's own address in an R_MIPS_REL32 word; GNU ld for Linux
+	 * stores only an addend, which does not point into the symbol.
+	 * @param program program being loaded
+	 * @param elfSymbol relocation symbol
+	 * @param word stored word
+	 * @return true if the word is an address and not an addend
+	 */
+	private static boolean holdsLinkTimeAddress(Program program, ElfSymbol elfSymbol, long word) {
+		if (elfSymbol.isSection()) {
+			return true;
+		}
+		if (elfSymbol.getSectionHeaderIndex() == ElfSectionHeaderConstants.SHN_UNDEF ||
+			elfSymbol.isAbsolute()) {
+			return false;
+		}
+		long mask = program.getDefaultPointerSize() == 8 ? -1L : 0xffffffffL;
+		long offsetInSymbol = (word - elfSymbol.getValue()) & mask;
+		return Long.compareUnsigned(offsetInSymbol, elfSymbol.getSize()) <= 0;
 	}
 }
